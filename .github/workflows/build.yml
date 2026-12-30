@@ -9,7 +9,6 @@ on:
 
 jobs:
   build:
-    # Intel macOS runner as an alternative while GitHub's ARM macOS capacity is constrained.
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -30,5 +29,22 @@ jobs:
         with:
           name: NOVA-simulator-app
           path: NOVA/build/Build/Products/Debug-iphonesimulator/NOVA.app
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build unsigned iPhone app
+        working-directory: NOVA
+        run: xcodebuild -project NOVA.xcodeproj -scheme NOVA -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA for AltStore/SideStore signing
+        working-directory: NOVA
+        run: |
+          mkdir -p ipa/Payload
+          ditto device-build/Build/Products/Release-iphoneos/NOVA.app ipa/Payload/NOVA.app
+          cd ipa
+          /usr/bin/zip -qry ../NOVA-unsigned.ipa Payload
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-unsigned-IPA
+          path: NOVA/NOVA-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
