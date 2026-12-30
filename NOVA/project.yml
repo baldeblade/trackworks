@@ -1,0 +1,16 @@
+name: NOVA
+options:
+  bundleIdPrefix: app.nova
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  NOVA:
+    type: application
+    platform: iOS
+    sources:
+      - NOVA
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.nova.ios
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
