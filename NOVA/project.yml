@@ -3,12 +3,15 @@ options:
   bundleIdPrefix: app.nova
   deploymentTarget:
     iOS: "17.0"
+
 targets:
   NOVA:
     type: application
     platform: iOS
     sources:
-      - NOVA
+      - path: .
+        includes:
+          - "*.swift"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nova.ios
