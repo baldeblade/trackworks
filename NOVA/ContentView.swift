@@ -4,7 +4,7 @@ struct ChatMessage: Identifiable, Codable {
     var id: UUID = UUID()
     let text: String
     let isUser: Bool
-    let date: Date = Date()
+    var date: Date = Date()
 }
 
 struct ContentView: View {
@@ -387,7 +387,7 @@ struct ContentView: View {
                             .font(.system(size: 14))
                             .foregroundStyle(.white.opacity(0.9))
                     }
-                    .listRowBackground(.white.opacity(0.045))
+                    .listRowBackground(Color.white.opacity(0.045))
                 }
                 .onDelete { offsets in
                     messages.remove(atOffsets: offsets)
