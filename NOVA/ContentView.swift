@@ -156,70 +156,12 @@ struct ContentView: View {
         ZStack {
             Circle()
                 .fill(violet.opacity(0.20))
-                .frame(width: 208, height: 208)
-                .blur(radius: 42)
-                .scaleEffect(isBreathing ? 1.16 : 0.91)
-
-            Circle()
-                .stroke(LinearGradient(colors: [.white.opacity(0.02), lilac.opacity(0.46), violet.opacity(0.08)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                .frame(width: 210, height: 210)
-                .rotationEffect(.degrees(isBreathing ? 18 : -10))
-
-            Circle()
-                .trim(from: 0.08, to: 0.78)
-                .stroke(LinearGradient(colors: [lilac.opacity(0.85), violet.opacity(0.08)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                .frame(width: 184, height: 184)
-                .rotationEffect(.degrees(isBreathing ? 28 : -12))
-
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [Color(red: 0.28, green: 0.22, blue: 0.43),
-                                                  Color(red: 0.075, green: 0.065, blue: 0.12),
-                                                  Color(red: 0.025, green: 0.025, blue: 0.045)],
-                                         center: .init(x: 0.36, y: 0.28), startRadius: 2, endRadius: 112))
-                    .frame(width: 148, height: 148)
-                    .overlay(Circle().stroke(.white.opacity(0.20), lineWidth: 1))
-                    .shadow(color: violet.opacity(0.32), radius: 32, y: 12)
-                Circle()
-                    .fill(LinearGradient(colors: [.white.opacity(0.16), .clear],
-                                         startPoint: .topLeading, endPoint: .center))
-                    .frame(width: 148, height: 148)
-                    .blur(radius: 2)
-                HStack(spacing: 22) {
-                    eye
-                    eye
-                }
-                .offset(y: -3)
-                Capsule()
-                    .fill(lilac.opacity(0.9))
-                    .frame(width: 15, height: 3)
-                    .blur(radius: 2)
-                    .offset(y: 27)
-                Circle().fill(.white.opacity(0.9)).frame(width: 4, height: 4)
-                    .offset(x: -48, y: -45)
-            }
-            .offset(y: isBreathing ? -4 : 4)
-            .rotationEffect(.degrees(isBreathing ? 1.2 : -1.2))
-
-            Circle().fill(lilac).frame(width: 4, height: 4)
-                .shadow(color: lilac, radius: 8)
-                .offset(x: 111, y: -40)
-            Circle().fill(violet.opacity(0.9)).frame(width: 3, height: 3)
-                .shadow(color: violet, radius: 7)
-                .offset(x: -106, y: 49)
+                .frame(width: 250, height: 250)
+                .blur(radius: 52)
+            NovaCreatureView()
+                .frame(width: 310, height: 270)
         }
-        .accessibilityLabel("Светящийся персонаж NOVA")
-    }
-
-    private var eye: some View {
-        Capsule()
-            .fill(LinearGradient(colors: [.white, lilac, violet.opacity(0.8)],
-                                 startPoint: .top, endPoint: .bottom))
-            .frame(width: 13, height: 20)
-            .shadow(color: lilac.opacity(0.9), radius: 9)
+        .accessibilityLabel("Живой трёхмерный персонаж NOVA")
     }
 
     private func promptCard(_ title: String, subtitle: String, icon: String) -> some View {
@@ -237,7 +179,7 @@ struct ContentView: View {
                     Text(title)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(subtitle)
                         .font(.system(size: 10))
                         .foregroundStyle(.white.opacity(0.42))
@@ -259,15 +201,29 @@ struct ContentView: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 16) {
-                    HStack(spacing: 8) {
-                        Circle().fill(violet).frame(width: 5, height: 5)
-                        Text("РАЗГОВОР С NOVA")
-                            .font(.system(size: 9, weight: .semibold))
-                            .tracking(2)
-                            .foregroundStyle(.white.opacity(0.35))
+                    HStack(spacing: 12) {
+                        NovaCreatureView(compact: true)
+                            .frame(width: 76, height: 76)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("NOVA")
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .tracking(2.4)
+                                .foregroundStyle(.white.opacity(0.94))
+                            HStack(spacing: 6) {
+                                Circle().fill(violet).frame(width: 5, height: 5)
+                                Text("Я СЛУШАЮ")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .tracking(1.8)
+                                    .foregroundStyle(lilac.opacity(0.82))
+                            }
+                            Text("Твой интеллектуальный спутник")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.42))
+                        }
                         Spacer()
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
                     ForEach(messages) { message in
                         messageRow(message)
                             .id(message.id)
