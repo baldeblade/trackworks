@@ -84,8 +84,8 @@ struct NovaCreatureView: UIViewRepresentable {
             finNode.eulerAngles.z = side * -0.42
             creature.addChildNode(finNode)
             let sway = SCNAction.sequence([
-                .rotateTo(x: 0, y: 0, z: side * -0.30, duration: 1.8, usesShortestUnitArc: true),
-                .rotateTo(x: 0, y: 0, z: side * -0.48, duration: 1.8, usesShortestUnitArc: true)
+                .rotateTo(x: 0, y: 0, z: CGFloat(side) * -0.30, duration: 1.8, usesShortestUnitArc: true),
+                .rotateTo(x: 0, y: 0, z: CGFloat(side) * -0.48, duration: 1.8, usesShortestUnitArc: true)
             ])
             finNode.runAction(.repeatForever(sway))
         }
