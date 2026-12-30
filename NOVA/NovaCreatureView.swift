@@ -116,10 +116,18 @@ struct NovaCreatureView: UIViewRepresentable {
             eyeNode.position = SCNVector3(side * 0.29, 0.12, 0.77)
             creature.addChildNode(eyeNode)
 
+            let blinkDown = SCNAction.customAction(duration: 0.09) { node, elapsed in
+                let progress = min(Float(elapsed) / 0.09, 1)
+                node.scale.y = 1.45 - (1.37 * progress)
+            }
+            let blinkUp = SCNAction.customAction(duration: 0.13) { node, elapsed in
+                let progress = min(Float(elapsed) / 0.13, 1)
+                node.scale.y = 0.08 + (1.37 * progress)
+            }
             let blink = SCNAction.sequence([
                 .wait(duration: Double.random(in: 2.4...4.2)),
-                .scaleY(to: 0.08, duration: 0.09),
-                .scaleY(to: 1.45, duration: 0.13)
+                blinkDown,
+                blinkUp
             ])
             eyeNode.runAction(.repeatForever(blink))
         }
