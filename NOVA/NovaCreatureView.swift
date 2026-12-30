@@ -1,0 +1,162 @@
+import SwiftUI
+import SceneKit
+
+struct NovaCreatureView: UIViewRepresentable {
+    var compact = false
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView()
+        view.scene = makeScene()
+        view.backgroundColor = .clear
+        view.isPlaying = true
+        view.antialiasingMode = .multisampling4X
+        view.rendersContinuously = true
+        view.preferredFramesPerSecond = 30
+        view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
+        return view
+    }
+
+    func updateUIView(_ uiView: SCNView, context: Context) {}
+
+    private func makeScene() -> SCNScene {
+        let scene = SCNScene()
+        scene.background.contents = UIColor.clear
+
+        let camera = SCNCamera()
+        camera.fieldOfView = compact ? 38 : 34
+        let cameraNode = SCNNode()
+        cameraNode.name = "camera"
+        cameraNode.camera = camera
+        cameraNode.position = SCNVector3(0, 0, compact ? 5.2 : 5.8)
+        scene.rootNode.addChildNode(cameraNode)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.color = UIColor(white: 0.48, alpha: 1)
+        ambient.light?.intensity = 360
+        scene.rootNode.addChildNode(ambient)
+
+        let key = SCNNode()
+        key.light = SCNLight()
+        key.light?.type = .omni
+        key.light?.color = UIColor(red: 0.72, green: 0.58, blue: 1, alpha: 1)
+        key.light?.intensity = 850
+        key.position = SCNVector3(-3, 3, 4)
+        scene.rootNode.addChildNode(key)
+
+        let rim = SCNNode()
+        rim.light = SCNLight()
+        rim.light?.type = .omni
+        rim.light?.color = UIColor(red: 0.35, green: 0.12, blue: 0.95, alpha: 1)
+        rim.light?.intensity = 1100
+        rim.position = SCNVector3(3, 0, -2)
+        scene.rootNode.addChildNode(rim)
+
+        let creature = SCNNode()
+        creature.name = "creature"
+        scene.rootNode.addChildNode(creature)
+
+        let body = SCNSphere(radius: compact ? 0.72 : 0.92)
+        body.segmentCount = 64
+        let skin = SCNMaterial()
+        skin.diffuse.contents = UIColor(red: 0.018, green: 0.014, blue: 0.035, alpha: 1)
+        skin.metalness.contents = 0.82
+        skin.roughness.contents = 0.16
+        skin.specular.contents = UIColor(white: 0.95, alpha: 1)
+        skin.lightingModel = .physicallyBased
+        body.materials = [skin]
+        let bodyNode = SCNNode(geometry: body)
+        bodyNode.scale = SCNVector3(1.0, 0.91, 0.78)
+        creature.addChildNode(bodyNode)
+
+        // Small curved side fins give the silhouette a living, non-robotic character.
+        for side: Float in [-1, 1] {
+            let fin = SCNSphere(radius: 0.27)
+            let finMaterial = SCNMaterial()
+            finMaterial.diffuse.contents = UIColor(red: 0.035, green: 0.022, blue: 0.065, alpha: 1)
+            finMaterial.metalness.contents = 0.72
+            finMaterial.roughness.contents = 0.22
+            fin.materials = [finMaterial]
+            let finNode = SCNNode(geometry: fin)
+            finNode.scale = SCNVector3(0.55, 0.78, 0.42)
+            finNode.position = SCNVector3(side * 0.78, 0.12, -0.02)
+            finNode.eulerAngles.z = side * -0.42
+            creature.addChildNode(finNode)
+            let sway = SCNAction.sequence([
+                .rotateTo(x: 0, y: 0, z: side * -0.30, duration: 1.8, usesShortestUnitArc: true),
+                .rotateTo(x: 0, y: 0, z: side * -0.48, duration: 1.8, usesShortestUnitArc: true)
+            ])
+            finNode.runAction(.repeatForever(sway))
+        }
+
+        let eyeGlow = UIColor(red: 0.72, green: 0.52, blue: 1, alpha: 1)
+        for side: Float in [-1, 1] {
+            let eyeSocket = SCNSphere(radius: 0.19)
+            let socketMat = SCNMaterial()
+            socketMat.diffuse.contents = UIColor(red: 0.07, green: 0.035, blue: 0.12, alpha: 1)
+            socketMat.emission.contents = UIColor(red: 0.19, green: 0.08, blue: 0.35, alpha: 1)
+            socketMat.roughness.contents = 0.3
+            eyeSocket.materials = [socketMat]
+            let socketNode = SCNNode(geometry: eyeSocket)
+            socketNode.scale = SCNVector3(1.0, 1.16, 0.38)
+            socketNode.position = SCNVector3(side * 0.29, 0.12, 0.68)
+            creature.addChildNode(socketNode)
+
+            let eye = SCNSphere(radius: 0.105)
+            let eyeMat = SCNMaterial()
+            eyeMat.diffuse.contents = eyeGlow
+            eyeMat.emission.contents = eyeGlow
+            eyeMat.emission.intensity = 1.25
+            eyeMat.roughness.contents = 0.12
+            eye.materials = [eyeMat]
+            let eyeNode = SCNNode(geometry: eye)
+            eyeNode.name = side < 0 ? "leftEye" : "rightEye"
+            eyeNode.scale = SCNVector3(0.72, 1.45, 0.45)
+            eyeNode.position = SCNVector3(side * 0.29, 0.12, 0.77)
+            creature.addChildNode(eyeNode)
+
+            let blink = SCNAction.sequence([
+                .wait(duration: Double.random(in: 2.4...4.2)),
+                .scaleY(to: 0.08, duration: 0.09),
+                .scaleY(to: 1.45, duration: 0.13)
+            ])
+            eyeNode.runAction(.repeatForever(blink))
+        }
+
+        let mouth = SCNCapsule(capRadius: 0.035, height: 0.12)
+        let mouthMat = SCNMaterial()
+        mouthMat.diffuse.contents = UIColor(red: 0.48, green: 0.31, blue: 0.72, alpha: 1)
+        mouthMat.emission.contents = UIColor(red: 0.28, green: 0.12, blue: 0.48, alpha: 1)
+        mouth.materials = [mouthMat]
+        let mouthNode = SCNNode(geometry: mouth)
+        mouthNode.eulerAngles.z = .pi / 2
+        mouthNode.scale = SCNVector3(1, 0.55, 0.6)
+        mouthNode.position = SCNVector3(0, -0.24, 0.75)
+        creature.addChildNode(mouthNode)
+
+        let halo = SCNTorus(ringRadius: compact ? 1.0 : 1.28, pipeRadius: 0.008)
+        let haloMat = SCNMaterial()
+        haloMat.diffuse.contents = UIColor(red: 0.56, green: 0.35, blue: 0.95, alpha: 1)
+        haloMat.emission.contents = UIColor(red: 0.25, green: 0.10, blue: 0.55, alpha: 1)
+        halo.materials = [haloMat]
+        let haloNode = SCNNode(geometry: halo)
+        haloNode.eulerAngles.x = .pi * 0.38
+        haloNode.position.z = -0.38
+        creature.addChildNode(haloNode)
+        haloNode.runAction(.repeatForever(.rotateBy(x: 0.12, y: 0.22, z: 0.7, duration: 18)))
+
+        let float = SCNAction.sequence([
+            .moveBy(x: 0, y: 0.09, z: 0, duration: 2.3),
+            .moveBy(x: 0, y: -0.18, z: 0, duration: 4.6),
+            .moveBy(x: 0, y: 0.09, z: 0, duration: 2.3)
+        ])
+        creature.runAction(.repeatForever(float))
+        creature.runAction(.repeatForever(.sequence([
+            .rotateTo(x: 0.035, y: -0.07, z: -0.025, duration: 2.8),
+            .rotateTo(x: -0.025, y: 0.07, z: 0.025, duration: 3.2)
+        ])))
+
+        return scene
+    }
+}
