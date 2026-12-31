@@ -27,6 +27,7 @@ struct ContentView: View {
     @State private var connectionTitle = "NOVA"
     @State private var connectionMessage = ""
     @State private var isSending = false
+    @State private var hasConnectedToAI = false
     @FocusState private var inputFocused: Bool
 
     private let ink = Color(red: 0.018, green: 0.019, blue: 0.032)
@@ -104,8 +105,8 @@ struct ContentView: View {
                     .tracking(3.2)
                     .foregroundStyle(.white.opacity(0.96))
                 HStack(spacing: 5) {
-                    Circle().fill(Color.orange).frame(width: 5, height: 5)
-                    Text("AI OFFLINE")
+                    Circle().fill(hasConnectedToAI ? Color.green : Color.orange).frame(width: 5, height: 5)
+                    Text(hasConnectedToAI ? "AI ONLINE" : "AI READY")
                         .font(.system(size: 8, weight: .semibold))
                         .tracking(1.6)
                         .foregroundStyle(.white.opacity(0.43))
@@ -238,8 +239,8 @@ struct ContentView: View {
                                 .tracking(2.4)
                                 .foregroundStyle(.white.opacity(0.94))
                             HStack(spacing: 6) {
-                                Circle().fill(.orange).frame(width: 5, height: 5)
-                                Text("ОЖИДАЕТ ПОДКЛЮЧЕНИЯ")
+                                Circle().fill(hasConnectedToAI ? Color.green : Color.orange).frame(width: 5, height: 5)
+                                Text(hasConnectedToAI ? "НА СВЯЗИ" : "ГОТОВА К ДИАЛОГУ")
                                     .font(.system(size: 8, weight: .semibold))
                                     .tracking(1.1)
                                     .foregroundStyle(.white.opacity(0.48))
@@ -487,10 +488,10 @@ struct ContentView: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Circle().fill(.orange).frame(width: 7, height: 7)
-                        Text("AI-сервер не подключён")
+                        Circle().fill(hasConnectedToAI ? Color.green : Color.orange).frame(width: 7, height: 7)
+                        Text(hasConnectedToAI ? "AI-сервер отвечает" : "Ожидает первого успешного ответа")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(hasConnectedToAI ? .green : .orange)
                     }
                     .padding(13)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -569,10 +570,12 @@ struct ContentView: View {
                     NOVAChatMessage(role: $0.isUser ? "user" : "assistant", content: $0.text)
                 }
                 let reply = try await NOVAAIService.send(history)
+                hasConnectedToAI = true
                 guard let currentIndex = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
                 conversations[currentIndex].messages.append(ChatMessage(text: reply, isUser: false))
                 conversations[currentIndex].updatedAt = Date()
             } catch {
+                hasConnectedToAI = false
                 connectionTitle = "NOVA пока не подключена"
                 connectionMessage = error.localizedDescription
                 showingConnectionNotice = true
