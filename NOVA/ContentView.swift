@@ -277,19 +277,6 @@ struct ContentView: View {
                             .id(message.id)
                     }
 
-                    HStack(alignment: .top, spacing: 9) {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(lilac.opacity(0.8))
-                        Text("Сообщение сохранено. Ответы ИИ появятся после подключения сервера.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.48))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(13)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(violet.opacity(0.14), lineWidth: 1))
-                    .padding(.top, 3)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
@@ -605,6 +592,8 @@ struct ContentView: View {
               let data = Data(base64Encoded: storedConversations),
               let decoded = try? JSONDecoder().decode([ChatConversation].self, from: data) else { return }
         conversations = decoded
-        if selectedID == nil { selectedID = decoded.first?.id }
+        if selectedID == nil || !decoded.contains(where: { $0.id == selectedID }) {
+            selectedID = decoded.first?.id
+        }
     }
 }

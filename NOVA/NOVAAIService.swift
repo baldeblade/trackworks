@@ -33,11 +33,16 @@ enum NOVAAIService {
             let rawURL = Bundle.main.object(forInfoDictionaryKey: "NOVA_API_BASE_URL") as? String,
             !rawURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             let baseURL = URL(string: rawURL),
-            let url = URL(string: "v1/chat", relativeTo: baseURL)
+            let scheme = baseURL.scheme?.lowercased(),
+            (scheme == "https" || scheme == "http"),
+            baseURL.host != nil
         else {
             throw NOVAServiceError.missingEndpoint
         }
 
+        let url = baseURL
+            .appendingPathComponent("v1")
+            .appendingPathComponent("chat")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 60
