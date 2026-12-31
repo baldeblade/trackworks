@@ -244,6 +244,10 @@ struct ContentView: View {
                             Text("Твой интеллектуальный спутник")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.42))
+                            Text(selectedConversation?.title ?? "Новый диалог")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(lilac.opacity(0.72))
+                                .lineLimit(1)
                         }
                         Spacer()
                         Menu {
@@ -342,10 +346,7 @@ struct ContentView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 10) {
             HStack(alignment: .bottom, spacing: 9) {
-                Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.42))
-                    .padding(.bottom, 12)
+                // Attachment actions will be added with the media pipeline.
                 TextField("Напиши сообщение…", text: $input, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.system(size: 14))
@@ -464,9 +465,6 @@ struct ContentView: View {
                         Image(systemName: "plus")
                             .foregroundStyle(lilac)
                     }
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    EditButton().foregroundStyle(lilac)
                 }
             }
         }
