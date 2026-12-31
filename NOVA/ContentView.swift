@@ -24,6 +24,9 @@ struct ContentView: View {
     @State private var showingRename = false
     @State private var renameValue = ""
     @State private var showingConnectionNotice = false
+    @State private var connectionTitle = "NOVA"
+    @State private var connectionMessage = ""
+    @State private var isSending = false
     @FocusState private var inputFocused: Bool
 
     private let ink = Color(red: 0.018, green: 0.019, blue: 0.032)
@@ -61,11 +64,11 @@ struct ContentView: View {
         } message: {
             Text("Придумай короткое название для этого чата.")
         }
-        .alert("NOVA пока без подключения", isPresented: $showingConnectionNotice) {
+        .alert(connectionTitle, isPresented: $showingConnectionNotice) {
             Button("Понятно", role: .cancel) {}
             Button("Настройки") { showingSettings = true }
         } message: {
-            Text("Сообщение сохранено в этом диалоге. Чтобы NOVA могла отвечать, нужно подключить защищённый AI-сервер.")
+            Text(connectionMessage)
         }
     }
 
@@ -353,6 +356,7 @@ struct ContentView: View {
                     .tint(lilac)
                     .foregroundStyle(.white)
                     .focused($inputFocused)
+                    .disabled(isSending)
                     .submitLabel(.send)
                     .onSubmit(send)
                     .padding(.vertical, 12)
@@ -364,9 +368,15 @@ struct ContentView: View {
                 .stroke(.white.opacity(0.10), lineWidth: 1))
 
             Button(action: send) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                Group {
+                    if isSending {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                    }
+                }
+                .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .background(LinearGradient(colors: [Color(red: 0.60, green: 0.40, blue: 0.98),
                                                         Color(red: 0.35, green: 0.20, blue: 0.67)],
@@ -374,8 +384,8 @@ struct ContentView: View {
                                 in: Circle())
                     .shadow(color: violet.opacity(0.28), radius: 12, y: 4)
             }
-            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+            .disabled(isSending || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(isSending || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
             .accessibilityLabel("Отправить")
         }
         .padding(.horizontal, 17)
@@ -547,13 +557,15 @@ struct ContentView: View {
 
     private func send() {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !isSending else { return }
         if selectedID == nil {
             let conversation = ChatConversation(title: makeTitle(from: text))
             conversations.insert(conversation, at: 0)
             selectedID = conversation.id
         }
-        guard let index = conversations.firstIndex(where: { $0.id == selectedID }) else { return }
+        guard let conversationID = selectedID,
+              let index = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+
         conversations[index].messages.append(ChatMessage(text: text, isUser: true))
         if conversations[index].messages.count == 1 && conversations[index].title == "Новый диалог" {
             conversations[index].title = makeTitle(from: text)
@@ -561,7 +573,21 @@ struct ContentView: View {
         conversations[index].updatedAt = Date()
         input = ""
         inputFocused = false
-        showingConnectionNotice = true
+        isSending = true
+
+        Task {
+            defer { isSending = false }
+            do {
+                let reply = try await NOVAAIService.send(text)
+                guard let currentIndex = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+                conversations[currentIndex].messages.append(ChatMessage(text: reply, isUser: false))
+                conversations[currentIndex].updatedAt = Date()
+            } catch {
+                connectionTitle = "NOVA пока не подключена"
+                connectionMessage = error.localizedDescription
+                showingConnectionNotice = true
+            }
+        }
     }
 
     private func makeTitle(from text: String) -> String {
