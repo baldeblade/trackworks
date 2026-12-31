@@ -28,6 +28,7 @@ struct ContentView: View {
     @State private var connectionMessage = ""
     @State private var isSending = false
     @State private var hasConnectedToAI = false
+    @State private var hasConnectionError = false
     @FocusState private var inputFocused: Bool
 
     private let ink = Color(red: 0.018, green: 0.019, blue: 0.032)
@@ -106,7 +107,7 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.96))
                 HStack(spacing: 5) {
                     Circle().fill(hasConnectedToAI ? Color.green : Color.orange).frame(width: 5, height: 5)
-                    Text(hasConnectedToAI ? "AI ONLINE" : "AI READY")
+                    Text(hasConnectedToAI ? "AI ONLINE" : (hasConnectionError ? "AI ISSUE" : "AI READY"))
                         .font(.system(size: 8, weight: .semibold))
                         .tracking(1.6)
                         .foregroundStyle(.white.opacity(0.43))
@@ -115,15 +116,18 @@ struct ContentView: View {
 
             Spacer()
 
-            Button(action: createConversation) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 16, weight: .medium))
+            Menu {
+                Button("Новый диалог", systemImage: "square.and.pencil", action: createConversation)
+                Button("Настройки", systemImage: "gearshape") { showingSettings = true }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.82))
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.055), in: Circle())
                     .overlay(Circle().stroke(.white.opacity(0.09), lineWidth: 1))
             }
-            .accessibilityLabel("Новый диалог")
+            .accessibilityLabel("Меню NOVA")
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -277,7 +281,21 @@ struct ContentView: View {
                         messageRow(message)
                             .id(message.id)
                     }
-
+                    if isSending {
+                        HStack(spacing: 10) {
+                            NovaCreatureView(compact: true).frame(width: 34, height: 34)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("NOVA").font(.system(size: 8, weight: .bold)).tracking(1.8).foregroundStyle(lilac.opacity(0.75))
+                                HStack(spacing: 7) {
+                                    ProgressView().tint(lilac).scaleEffect(0.72)
+                                    Text("Формирую ответ…").font(.system(size: 11)).foregroundStyle(.white.opacity(0.48))
+                                }
+                            }
+                            Spacer()
+                        }
+                        .padding(.leading, 3)
+                        .id("nova-thinking")
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
@@ -562,6 +580,7 @@ struct ContentView: View {
         input = ""
         inputFocused = false
         isSending = true
+        hasConnectionError = false
 
         Task {
             defer { isSending = false }
@@ -571,11 +590,13 @@ struct ContentView: View {
                 }
                 let reply = try await NOVAAIService.send(history)
                 hasConnectedToAI = true
+                hasConnectionError = false
                 guard let currentIndex = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
                 conversations[currentIndex].messages.append(ChatMessage(text: reply, isUser: false))
                 conversations[currentIndex].updatedAt = Date()
             } catch {
                 hasConnectedToAI = false
+                hasConnectionError = true
                 connectionTitle = "NOVA пока не подключена"
                 connectionMessage = error.localizedDescription
                 showingConnectionNotice = true
