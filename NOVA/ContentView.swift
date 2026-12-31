@@ -1,4 +1,6 @@
 import SwiftUI
+import PDFKit
+import UniformTypeIdentifiers
 
 struct ChatMessage: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
@@ -29,6 +31,10 @@ struct ContentView: View {
     @State private var isSending = false
     @State private var hasConnectedToAI = false
     @State private var hasConnectionError = false
+    @StateObject private var voiceInput = NOVAVoiceInput()
+    @State private var showingFileImporter = false
+    @State private var attachmentNotice = ""
+    @State private var showingAttachmentNotice = false
     @FocusState private var inputFocused: Bool
 
     private let ink = Color(red: 0.018, green: 0.019, blue: 0.032)
@@ -59,6 +65,11 @@ struct ContentView: View {
         .onChange(of: conversations) { _, _ in persistConversations() }
         .sheet(isPresented: $showingHistory) { historySheet }
         .sheet(isPresented: $showingSettings) { settingsSheet }
+        .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.pdf, .plainText], allowsMultipleSelection: false, onCompletion: handleFileImport)
+        .alert("Файл", isPresented: $showingAttachmentNotice) {
+            Button("Понятно", role: .cancel) {}
+        } message: { Text(attachmentNotice) }
+        .onDisappear { voiceInput.stop() }
         .alert("Название диалога", isPresented: $showingRename) {
             TextField("Название", text: $renameValue)
             Button("Отмена", role: .cancel) {}
@@ -354,8 +365,14 @@ struct ContentView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            HStack(alignment: .bottom, spacing: 9) {
-                // Attachment actions will be added with the media pipeline.
+            HStack(alignment: .bottom, spacing: 8) {
+                Button { showingFileImporter = true } label: {
+                    Image(systemName: "paperclip")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(lilac.opacity(0.9))
+                        .frame(width: 30, height: 42)
+                }
+                .accessibilityLabel("Прикрепить PDF или TXT")
                 TextField("Напиши сообщение…", text: $input, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.system(size: 14))
@@ -366,6 +383,19 @@ struct ContentView: View {
                     .submitLabel(.send)
                     .onSubmit(send)
                     .padding(.vertical, 12)
+                Button {
+                    voiceInput.toggle { transcript in
+                        input = transcript
+                        inputFocused = true
+                    }
+                } label: {
+                    Image(systemName: voiceInput.isRecording ? "stop.circle.fill" : "mic")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(voiceInput.isRecording ? Color.red : lilac.opacity(0.9))
+                        .frame(width: 30, height: 42)
+                }
+                .disabled(isSending)
+                .accessibilityLabel(voiceInput.isRecording ? "Остановить запись" : "Голосовой ввод")
             }
             .padding(.horizontal, 13)
             .background(Color(red: 0.075, green: 0.072, blue: 0.105),
@@ -581,13 +611,13 @@ struct ContentView: View {
         inputFocused = false
         isSending = true
         hasConnectionError = false
+        let history = conversations[index].messages.map {
+            NOVAChatMessage(role: $0.isUser ? "user" : "assistant", content: $0.text)
+        }
 
         Task {
             defer { isSending = false }
             do {
-                let history = conversations[index].messages.map {
-                    NOVAChatMessage(role: $0.isUser ? "user" : "assistant", content: $0.text)
-                }
                 let reply = try await NOVAAIService.send(history)
                 hasConnectedToAI = true
                 hasConnectionError = false
@@ -601,6 +631,38 @@ struct ContentView: View {
                 connectionMessage = error.localizedDescription
                 showingConnectionNotice = true
             }
+        }
+    }
+
+    private func handleFileImport(_ result: Result<[URL], Error>) {
+        do {
+            guard let url = try result.get().first else { return }
+            let granted = url.startAccessingSecurityScopedResource()
+            defer { if granted { url.stopAccessingSecurityScopedResource() } }
+            let extracted: String
+            if url.pathExtension.lowercased() == "pdf" {
+                guard let document = PDFDocument(url: url), let text = document.string else {
+                    throw NSError(domain: "NOVAFile", code: 1, userInfo: [NSLocalizedDescriptionKey: "Не удалось прочитать текст в этом PDF."])
+                }
+                extracted = text
+            } else {
+                let data = try Data(contentsOf: url)
+                guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) else {
+                    throw NSError(domain: "NOVAFile", code: 2, userInfo: [NSLocalizedDescriptionKey: "Файл TXT имеет неподдерживаемую кодировку."])
+                }
+                extracted = text
+            }
+            let cleaned = extracted.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else {
+                throw NSError(domain: "NOVAFile", code: 3, userInfo: [NSLocalizedDescriptionKey: "В файле не найден текст."])
+            }
+            let limited = String(cleaned.prefix(24_000))
+            let attachment = "Проанализируй содержимое прикреплённого файла «\(url.lastPathComponent)»:\n\n\(limited)"
+            input = input.isEmpty ? attachment : input + "\n\n" + attachment
+            inputFocused = true
+        } catch {
+            attachmentNotice = error.localizedDescription
+            showingAttachmentNotice = true
         }
     }
 

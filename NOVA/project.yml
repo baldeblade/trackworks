@@ -17,6 +17,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.nova.ios
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: NOVA
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "NOVA использует распознавание речи, чтобы превращать голосовые сообщения в текст."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Микрофон нужен для голосового ввода сообщений в NOVA."
         # The public API base URL is injected by the GitHub Actions workflow variable.\n        INFOPLIST_KEY_NOVA_API_BASE_URL: "$(NOVA_API_BASE_URL)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: "5.9"
