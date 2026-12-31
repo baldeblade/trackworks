@@ -17,6 +17,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.nova.ios
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: NOVA
+        INFOPLIST_KEY_NOVA_API_BASE_URL: "$(NOVA_API_BASE_URL)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1"
