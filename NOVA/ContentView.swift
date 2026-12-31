@@ -1,13 +1,13 @@
 import SwiftUI
 
-struct ChatMessage: Identifiable, Codable {
+struct ChatMessage: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var text: String
     var isUser: Bool
     var date: Date = Date()
 }
 
-struct ChatConversation: Identifiable, Codable {
+struct ChatConversation: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var title: String
     var messages: [ChatMessage] = []
