@@ -17,8 +17,13 @@ enum NOVAServiceError: LocalizedError {
     }
 }
 
+struct NOVAChatMessage: Encodable {
+    let role: String
+    let content: String
+}
+
 struct NOVAChatRequest: Encodable {
-    let message: String
+    let messages: [NOVAChatMessage]
 }
 
 struct NOVAChatResponse: Decodable {
@@ -28,7 +33,7 @@ struct NOVAChatResponse: Decodable {
 /// Client for the private NOVA backend.
 /// The provider's secret key must live on the server, never in this app.
 enum NOVAAIService {
-    static func send(_ message: String) async throws -> String {
+    static func send(_ messages: [NOVAChatMessage]) async throws -> String {
         guard
             let rawURL = Bundle.main.object(forInfoDictionaryKey: "NOVA_API_BASE_URL") as? String,
             !rawURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -36,33 +41,24 @@ enum NOVAAIService {
             let scheme = baseURL.scheme?.lowercased(),
             (scheme == "https" || scheme == "http"),
             baseURL.host != nil
-        else {
-            throw NOVAServiceError.missingEndpoint
-        }
+        else { throw NOVAServiceError.missingEndpoint }
 
-        let url = baseURL
-            .appendingPathComponent("v1")
-            .appendingPathComponent("chat")
+        let url = baseURL.appendingPathComponent("v1").appendingPathComponent("chat")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 60
+        request.timeoutInterval = 75
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(NOVAChatRequest(message: message))
+        request.httpBody = try JSONEncoder().encode(NOVAChatRequest(messages: messages))
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw NOVAServiceError.invalidResponse
-        }
+        guard let http = response as? HTTPURLResponse else { throw NOVAServiceError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
             let serverMessage = (try? JSONDecoder().decode(NOVAChatResponse.self, from: data).reply)
             throw NOVAServiceError.server(serverMessage ?? "Ошибка AI-сервера (\(http.statusCode)).")
         }
-        guard
-            let decoded = try? JSONDecoder().decode(NOVAChatResponse.self, from: data),
-            !decoded.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else {
-            throw NOVAServiceError.invalidResponse
-        }
+        guard let decoded = try? JSONDecoder().decode(NOVAChatResponse.self, from: data),
+              !decoded.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { throw NOVAServiceError.invalidResponse }
         return decoded.reply
     }
 }

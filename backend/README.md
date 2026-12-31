@@ -14,11 +14,20 @@ Node 20 server-side proxy between the iOS app and Groq. The Groq secret is read 
 npm start
 ```
 
-Health check: `GET /health`. Chat: `POST /v1/chat` with JSON `{"message":"Привет"}`.
+Health check: `GET /health`. Chat: `POST /v1/chat` with a JSON body containing a `messages` array. Each item has `role` (`user` or `assistant`) and `content`. The app sends up to the latest 20 messages so NOVA can use the current conversation context.
 
-## Deploy
+## Deploy on Render
 
-Deploy this folder as a Node 20 web service. Set `GROQ_API_KEY` as a secret environment variable in the hosting dashboard. Set the GitHub Actions repository variable `NOVA_API_BASE_URL` to the public HTTPS origin of the deployed service (no trailing slash), then run the iOS build workflow again.
+The repository root contains `render.yaml`. In Render, choose **New → Blueprint**, connect `baldeblade/trackworks`, and deploy the `nova-api` service on the Free plan. During setup, add your Groq API key as the secret value for `GROQ_API_KEY`. Never commit the key to GitHub or send it in chat.
+
+After Render deploys, copy the service's HTTPS URL and add it in GitHub:
+**Settings → Secrets and variables → Actions → Variables → New repository variable**
+- Name: `NOVA_API_BASE_URL`
+- Value: the Render service origin, for example `https://nova-api-xxxx.onrender.com` (no trailing slash).
+
+Then run the **Build NOVA** workflow again so the URL is included in the iOS app.
+
+Render's free service sleeps after 15 minutes without traffic and can take about a minute to wake up. This is suitable for testing, not guaranteed always-on production hosting.
 
 ## Production notes
 

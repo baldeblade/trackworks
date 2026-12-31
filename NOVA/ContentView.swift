@@ -565,7 +565,10 @@ struct ContentView: View {
         Task {
             defer { isSending = false }
             do {
-                let reply = try await NOVAAIService.send(text)
+                let history = conversations[index].messages.map {
+                    NOVAChatMessage(role: $0.isUser ? "user" : "assistant", content: $0.text)
+                }
+                let reply = try await NOVAAIService.send(history)
                 guard let currentIndex = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
                 conversations[currentIndex].messages.append(ChatMessage(text: reply, isUser: false))
                 conversations[currentIndex].updatedAt = Date()
