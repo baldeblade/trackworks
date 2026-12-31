@@ -2,25 +2,38 @@ import SwiftUI
 
 struct ChatMessage: Identifiable, Codable {
     var id: UUID = UUID()
-    let text: String
-    let isUser: Bool
+    var text: String
+    var isUser: Bool
     var date: Date = Date()
 }
 
+struct ChatConversation: Identifiable, Codable {
+    var id: UUID = UUID()
+    var title: String
+    var messages: [ChatMessage] = []
+    var updatedAt: Date = Date()
+}
+
 struct ContentView: View {
-    @AppStorage("nova.savedMessages") private var savedMessages = ""
+    @AppStorage("nova.conversations.v2") private var storedConversations = ""
+    @State private var conversations: [ChatConversation] = []
+    @State private var selectedID: UUID?
     @State private var input = ""
-    @State private var messages: [ChatMessage] = []
     @State private var showingHistory = false
     @State private var showingSettings = false
-    @State private var isBreathing = false
-    @State private var selectedPrompt: String?
+    @State private var showingRename = false
+    @State private var renameValue = ""
+    @State private var showingConnectionNotice = false
     @FocusState private var inputFocused: Bool
 
     private let ink = Color(red: 0.018, green: 0.019, blue: 0.032)
     private let violet = Color(red: 0.60, green: 0.39, blue: 0.98)
     private let lilac = Color(red: 0.78, green: 0.67, blue: 1.0)
 
+    private var selectedConversation: ChatConversation? {
+        conversations.first(where: { $0.id == selectedID })
+    }
+    private var messages: [ChatMessage] { selectedConversation?.messages ?? [] }
     private var isEmpty: Bool { messages.isEmpty }
 
     var body: some View {
@@ -31,30 +44,38 @@ struct ContentView: View {
                 if isEmpty {
                     welcomeScreen
                 } else {
-                    conversation
+                    conversationView
                 }
                 composer
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear {
-            restoreMessages()
-            withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) {
-                isBreathing = true
-            }
-        }
-        .onChange(of: messages.count) { _, _ in persistMessages() }
+        .onAppear(perform: restoreConversations)
+        .onChange(of: conversations) { _, _ in persistConversations() }
         .sheet(isPresented: $showingHistory) { historySheet }
         .sheet(isPresented: $showingSettings) { settingsSheet }
+        .alert("Название диалога", isPresented: $showingRename) {
+            TextField("Название", text: $renameValue)
+            Button("Отмена", role: .cancel) {}
+            Button("Сохранить") { renameConversation() }
+        } message: {
+            Text("Придумай короткое название для этого чата.")
+        }
+        .alert("NOVA пока без подключения", isPresented: $showingConnectionNotice) {
+            Button("Понятно", role: .cancel) {}
+            Button("Настройки") { showingSettings = true }
+        } message: {
+            Text("Сообщение сохранено в этом диалоге. Чтобы NOVA могла отвечать, нужно подключить защищённый AI-сервер.")
+        }
     }
 
     private var background: some View {
         ZStack {
             ink.ignoresSafeArea()
-            RadialGradient(colors: [violet.opacity(0.16), .clear],
-                           center: .init(x: 0.5, y: 0.31), startRadius: 8, endRadius: 310)
+            RadialGradient(colors: [violet.opacity(0.17), .clear],
+                           center: .init(x: 0.5, y: 0.30), startRadius: 8, endRadius: 330)
                 .ignoresSafeArea()
-            LinearGradient(colors: [.white.opacity(0.025), .clear, .black.opacity(0.2)],
+            LinearGradient(colors: [.white.opacity(0.025), .clear, .black.opacity(0.22)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
         }
@@ -63,42 +84,42 @@ struct ContentView: View {
     private var topBar: some View {
         HStack {
             Button { showingHistory = true } label: {
-                Image(systemName: "clock")
+                Image(systemName: "square.stack")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 43, height: 43)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(width: 44, height: 44)
                     .background(.white.opacity(0.055), in: Circle())
                     .overlay(Circle().stroke(.white.opacity(0.09), lineWidth: 1))
             }
-            .accessibilityLabel("История")
+            .accessibilityLabel("Диалоги")
 
             Spacer()
 
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Text("N O V A")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .tracking(3.2)
-                    .foregroundStyle(.white.opacity(0.94))
+                    .foregroundStyle(.white.opacity(0.96))
                 HStack(spacing: 5) {
                     Circle().fill(Color.orange).frame(width: 5, height: 5)
-                    Text("PREVIEW")
-                        .font(.system(size: 8, weight: .medium))
-                        .tracking(1.7)
-                        .foregroundStyle(.white.opacity(0.42))
+                    Text("AI OFFLINE")
+                        .font(.system(size: 8, weight: .semibold))
+                        .tracking(1.6)
+                        .foregroundStyle(.white.opacity(0.43))
                 }
             }
 
             Spacer()
 
-            Button { showingSettings = true } label: {
-                Image(systemName: "slider.horizontal.3")
+            Button(action: createConversation) {
+                Image(systemName: "square.and.pencil")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 43, height: 43)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(width: 44, height: 44)
                     .background(.white.opacity(0.055), in: Circle())
                     .overlay(Circle().stroke(.white.opacity(0.09), lineWidth: 1))
             }
-            .accessibilityLabel("Настройки")
+            .accessibilityLabel("Новый диалог")
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -108,32 +129,37 @@ struct ContentView: View {
     private var welcomeScreen: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                novaCore
-                    .frame(height: 214)
-                    .padding(.top, 8)
+                ZStack {
+                    Circle()
+                        .fill(violet.opacity(0.20))
+                        .frame(width: 250, height: 250)
+                        .blur(radius: 55)
+                    NovaCreatureView()
+                        .frame(width: 280, height: 225)
+                }
+                .frame(height: 228)
+                .padding(.top, 7)
 
-                VStack(spacing: 11) {
-                    HStack(spacing: 7) {
-                        Capsule().fill(lilac.opacity(0.8)).frame(width: 17, height: 1)
+                VStack(spacing: 12) {
+                    HStack(spacing: 8) {
+                        Capsule().fill(lilac.opacity(0.75)).frame(width: 18, height: 1)
                         Text("ТВОЁ ПРОСТРАНСТВО")
                             .font(.system(size: 9, weight: .semibold))
-                            .tracking(3.0)
+                            .tracking(3)
                             .foregroundStyle(lilac.opacity(0.88))
-                        Capsule().fill(lilac.opacity(0.8)).frame(width: 17, height: 1)
+                        Capsule().fill(lilac.opacity(0.75)).frame(width: 18, height: 1)
                     }
                     Text("Думай шире.\nСоздавай смелее.")
-                        .font(.system(size: 31, weight: .semibold, design: .rounded))
-                        .tracking(-1.15)
+                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .tracking(-1.2)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white.opacity(0.97))
-                        .lineSpacing(0)
-                    Text("Твой AI-спутник для идей, решений\nи всего, что хочется воплотить.")
-                        .font(.system(size: 13, weight: .regular))
+                    Text("Место для идей, решений\nи всего, что хочется воплотить.")
+                        .font(.system(size: 13))
                         .lineSpacing(4)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white.opacity(0.48))
                 }
-                .padding(.top, 0)
 
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
@@ -157,95 +183,113 @@ struct ContentView: View {
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 25)
-                .padding(.bottom, 24)
+                .padding(.top, 27)
+                .padding(.bottom, 25)
             }
         }
     }
 
-    private var novaCore: some View {
-        ZStack {
-            Circle()
-                .fill(violet.opacity(0.20))
-                .frame(width: 250, height: 250)
-                .blur(radius: 52)
-            NovaCreatureView()
-                .frame(width: 270, height: 214)
-        }
-        .accessibilityLabel("Живой трёхмерный персонаж NOVA")
-    }
-
     private func promptCard(_ title: String, subtitle: String, icon: String) -> some View {
         Button {
-            input = title == "Просто поговорить" ? "Давай поговорим." : title + ": "
+            input = title == "Свободный диалог" ? "" : title + ": "
             inputFocused = true
         } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(lilac)
-                    .frame(width: 31, height: 31)
+                    .frame(width: 32, height: 32)
                     .background(violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(title)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.92))
                         .lineLimit(2)
                     Text(subtitle)
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.42))
+                        .foregroundStyle(.white.opacity(0.43))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
                 .stroke(.white.opacity(0.075), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 
-    private var conversation: some View {
+    private var conversationView: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
-                LazyVStack(spacing: 16) {
-                    HStack(spacing: 12) {
+                LazyVStack(spacing: 15) {
+                    HStack(spacing: 11) {
                         NovaCreatureView(compact: true)
-                            .frame(width: 76, height: 76)
+                            .frame(width: 70, height: 70)
                         VStack(alignment: .leading, spacing: 5) {
                             Text("NOVA")
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .tracking(2.4)
                                 .foregroundStyle(.white.opacity(0.94))
                             HStack(spacing: 6) {
-                                Circle().fill(violet).frame(width: 5, height: 5)
-                                Text("Я СЛУШАЮ")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .tracking(1.8)
-                                    .foregroundStyle(lilac.opacity(0.82))
+                                Circle().fill(.orange).frame(width: 5, height: 5)
+                                Text("ОЖИДАЕТ ПОДКЛЮЧЕНИЯ")
+                                    .font(.system(size: 8, weight: .semibold))
+                                    .tracking(1.1)
+                                    .foregroundStyle(.white.opacity(0.48))
                             }
                             Text("Твой интеллектуальный спутник")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.42))
                         }
                         Spacer()
+                        Menu {
+                            Button("Переименовать", systemImage: "pencil") {
+                                renameValue = selectedConversation?.title ?? ""
+                                showingRename = true
+                            }
+                            Button("Новый диалог", systemImage: "plus") {
+                                createConversation()
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.65))
+                                .frame(width: 38, height: 38)
+                                .background(.white.opacity(0.05), in: Circle())
+                        }
                     }
                     .padding(.top, 8)
-                    .padding(.bottom, 4)
+                    .padding(.bottom, 5)
+
                     ForEach(messages) { message in
                         messageRow(message)
                             .id(message.id)
                     }
+
+                    HStack(alignment: .top, spacing: 9) {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(lilac.opacity(0.8))
+                        Text("Сообщение сохранено. Ответы ИИ появятся после подключения сервера.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.48))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(violet.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(violet.opacity(0.14), lineWidth: 1))
+                    .padding(.top, 3)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
             }
             .onChange(of: messages.count) { _, _ in
                 guard let last = messages.last else { return }
-                withAnimation(.easeOut(duration: 0.3)) {
+                withAnimation(.easeOut(duration: 0.28)) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
@@ -253,16 +297,13 @@ struct ContentView: View {
     }
 
     private func messageRow(_ message: ChatMessage) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 9) {
             if !message.isUser {
-                ZStack {
-                    Circle().fill(violet.opacity(0.18))
-                    Circle().stroke(lilac.opacity(0.25), lineWidth: 1)
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(lilac)
-                }
-                .frame(width: 29, height: 29)
+                Image(systemName: "sparkle")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(lilac)
+                    .frame(width: 29, height: 29)
+                    .background(violet.opacity(0.18), in: Circle())
             } else {
                 Spacer(minLength: 38)
             }
@@ -275,7 +316,7 @@ struct ContentView: View {
                 Text(message.text)
                     .font(.system(size: 14))
                     .lineSpacing(4)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 15)
@@ -287,10 +328,11 @@ struct ContentView: View {
                 .stroke(message.isUser ? violet.opacity(0.22) : .white.opacity(0.065), lineWidth: 1))
 
             if message.isUser {
-                Circle()
-                    .fill(.white.opacity(0.08))
-                    .overlay(Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)))
+                Image(systemName: "person.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
                     .frame(width: 29, height: 29)
+                    .background(.white.opacity(0.08), in: Circle())
             } else {
                 Spacer(minLength: 22)
             }
@@ -304,7 +346,7 @@ struct ContentView: View {
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.white.opacity(0.42))
                     .padding(.bottom, 12)
-                TextField("Спроси о чём угодно…", text: $input, axis: .vertical)
+                TextField("Напиши сообщение…", text: $input, axis: .vertical)
                     .lineLimit(1...5)
                     .font(.system(size: 14))
                     .tint(lilac)
@@ -324,7 +366,7 @@ struct ContentView: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 47, height: 47)
+                    .frame(width: 48, height: 48)
                     .background(LinearGradient(colors: [Color(red: 0.60, green: 0.40, blue: 0.98),
                                                         Color(red: 0.35, green: 0.20, blue: 0.67)],
                                                startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -336,42 +378,95 @@ struct ContentView: View {
             .accessibilityLabel("Отправить")
         }
         .padding(.horizontal, 17)
-        .padding(.top, 12)
+        .padding(.top, 11)
         .padding(.bottom, 10)
         .background(.ultraThinMaterial.opacity(0.55))
     }
 
     private var historySheet: some View {
         NavigationStack {
-            List {
-                ForEach(messages) { message in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(message.isUser ? "ТЫ" : "NOVA")
-                            .font(.system(size: 9, weight: .bold))
-                            .tracking(1.4)
-                            .foregroundStyle(lilac)
-                        Text(message.text)
-                            .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.9))
+            Group {
+                if conversations.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundStyle(lilac.opacity(0.7))
+                        Text("Пока нет диалогов")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                        Text("Начни новый разговор с NOVA.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.4))
                     }
-                    .listRowBackground(Color.white.opacity(0.045))
-                }
-                .onDelete { offsets in
-                    messages.remove(atOffsets: offsets)
-                    persistMessages()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(ink)
+                } else {
+                    List {
+                        ForEach(conversations.sorted(by: { $0.updatedAt > $1.updatedAt })) { conversation in
+                            Button {
+                                selectedID = conversation.id
+                                showingHistory = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "bubble.left")
+                                        .foregroundStyle(lilac)
+                                        .frame(width: 34, height: 34)
+                                        .background(violet.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(conversation.title)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.92))
+                                            .lineLimit(1)
+                                        Text(conversation.messages.last?.text ?? "Новый диалог")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.white.opacity(0.4))
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    if conversation.id == selectedID {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(lilac)
+                                    }
+                                }
+                                .padding(.vertical, 5)
+                            }
+                            .listRowBackground(Color.white.opacity(0.045))
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) { deleteConversation(conversation.id) } label: {
+                                    Label("Удалить", systemImage: "trash")
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button {
+                                    selectedID = conversation.id
+                                    renameValue = conversation.title
+                                    showingHistory = false
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                        showingRename = true
+                                    }
+                                } label: {
+                                    Label("Название", systemImage: "pencil")
+                                }
+                                .tint(violet)
+                            }
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(ink)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(ink)
-            .navigationTitle("История")
+            .navigationTitle("Диалоги")
             .toolbarColorScheme(.dark)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Очистить") {
-                        messages = []
-                        persistMessages()
+                    Button(action: createConversation) {
+                        Image(systemName: "plus")
+                            .foregroundStyle(lilac)
                     }
-                    .foregroundStyle(lilac)
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    EditButton().foregroundStyle(lilac)
                 }
             }
         }
@@ -379,56 +474,113 @@ struct ContentView: View {
 
     private var settingsSheet: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(lilac)
-                    Text("Подключение ИИ")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 18))
+                            .foregroundStyle(lilac)
+                            .frame(width: 42, height: 42)
+                            .background(violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Интеллект NOVA")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text("Состояние подключения")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.42))
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Circle().fill(.orange).frame(width: 7, height: 7)
+                        Text("AI-сервер не подключён")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.orange)
+                    }
+                    .padding(13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.orange.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+                    Text("Интерфейс и локальное сохранение диалогов работают отдельно от AI-модели. Для настоящих ответов нужен сервер, который безопасно обращается к провайдеру нейросети. Секретный API-ключ нельзя помещать в приложение.")
+                        .font(.system(size: 13))
+                        .lineSpacing(5)
+                        .foregroundStyle(.white.opacity(0.62))
+                    Divider().overlay(.white.opacity(0.08))
+                    settingsRow("Версия интерфейса", value: "NOVA Preview")
+                    settingsRow("Хранение диалогов", value: "На этом устройстве")
+                    settingsRow("Платформа", value: "iOS 17 и новее")
                 }
-                Text("NOVA пока работает в демонстрационном режиме. Для настоящих ответов нужен защищённый сервер с подключённой AI-моделью. API-ключ нельзя хранить внутри приложения.")
-                    .font(.system(size: 14))
-                    .lineSpacing(4)
-                    .foregroundStyle(.white.opacity(0.65))
-                HStack(spacing: 8) {
-                    Circle().fill(.orange).frame(width: 7, height: 7)
-                    Text("AI-сервер ещё не подключён")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.orange)
-                }
-                Spacer()
+                .padding(22)
             }
-            .padding(22)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .background(ink.ignoresSafeArea())
             .navigationTitle("Настройки")
             .toolbarColorScheme(.dark)
         }
     }
 
+    private func settingsRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.white.opacity(0.55))
+            Spacer()
+            Text(value).foregroundStyle(.white.opacity(0.85))
+        }
+        .font(.system(size: 12))
+    }
+
+    private func createConversation() {
+        let conversation = ChatConversation(title: "Новый диалог")
+        conversations.insert(conversation, at: 0)
+        selectedID = conversation.id
+        showingHistory = false
+        input = ""
+    }
+
+    private func renameConversation() {
+        guard let index = conversations.firstIndex(where: { $0.id == selectedID }) else { return }
+        let title = renameValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        conversations[index].title = String(title.prefix(48))
+        conversations[index].updatedAt = Date()
+    }
+
+    private func deleteConversation(_ id: UUID) {
+        conversations.removeAll { $0.id == id }
+        if selectedID == id { selectedID = conversations.first?.id }
+    }
+
     private func send() {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        messages.append(ChatMessage(text: text, isUser: true))
+        if selectedID == nil {
+            let conversation = ChatConversation(title: makeTitle(from: text))
+            conversations.insert(conversation, at: 0)
+            selectedID = conversation.id
+        }
+        guard let index = conversations.firstIndex(where: { $0.id == selectedID }) else { return }
+        conversations[index].messages.append(ChatMessage(text: text, isUser: true))
+        if conversations[index].messages.count == 1 && conversations[index].title == "Новый диалог" {
+            conversations[index].title = makeTitle(from: text)
+        }
+        conversations[index].updatedAt = Date()
         input = ""
         inputFocused = false
-        messages.append(ChatMessage(
-            text: "Я получила твоё сообщение. Сейчас я в демонстрационном режиме — настоящее подключение к нейросети ещё настраивается.",
-            isUser: false
-        ))
-        persistMessages()
+        showingConnectionNotice = true
     }
 
-    private func persistMessages() {
-        guard let data = try? JSONEncoder().encode(messages) else { return }
-        savedMessages = data.base64EncodedString()
+    private func makeTitle(from text: String) -> String {
+        let clean = text.replacingOccurrences(of: "\n", with: " ")
+        return String(clean.prefix(34)) + (clean.count > 34 ? "…" : "")
     }
 
-    private func restoreMessages() {
-        guard !savedMessages.isEmpty,
-              let data = Data(base64Encoded: savedMessages),
-              let decoded = try? JSONDecoder().decode([ChatMessage].self, from: data) else { return }
-        messages = decoded
+    private func persistConversations() {
+        guard let data = try? JSONEncoder().encode(conversations) else { return }
+        storedConversations = data.base64EncodedString()
+    }
+
+    private func restoreConversations() {
+        guard !storedConversations.isEmpty,
+              let data = Data(base64Encoded: storedConversations),
+              let decoded = try? JSONDecoder().decode([ChatConversation].self, from: data) else { return }
+        conversations = decoded
+        if selectedID == nil { selectedID = decoded.first?.id }
     }
 }
