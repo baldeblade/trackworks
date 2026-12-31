@@ -57,7 +57,7 @@ struct NovaCreatureView: UIViewRepresentable {
         creature.name = "creature"
         scene.rootNode.addChildNode(creature)
 
-        let body = SCNSphere(radius: compact ? 0.72 : 0.92)
+        let body = SCNSphere(radius: compact ? 0.68 : 0.84)
         body.segmentCount = 64
         let skin = SCNMaterial()
         skin.diffuse.contents = UIColor(red: 0.018, green: 0.014, blue: 0.035, alpha: 1)
@@ -67,8 +67,34 @@ struct NovaCreatureView: UIViewRepresentable {
         skin.lightingModel = .physicallyBased
         body.materials = [skin]
         let bodyNode = SCNNode(geometry: body)
-        bodyNode.scale = SCNVector3(1.0, 0.91, 0.78)
+        bodyNode.scale = SCNVector3(1.0, 1.10, 0.78)
+        bodyNode.position = SCNVector3(0, 0.20, 0)
         creature.addChildNode(bodyNode)
+
+        // A soft lower body makes the silhouette read as a tiny floating creature,
+        // rather than a plain sphere. It sits behind the face and under the hood.
+        let lowerBody = SCNSphere(radius: compact ? 0.38 : 0.46)
+        let lowerMaterial = skin.copy() as! SCNMaterial
+        lowerMaterial.diffuse.contents = UIColor(red: 0.025, green: 0.018, blue: 0.045, alpha: 1)
+        lowerBody.materials = [lowerMaterial]
+        let lowerNode = SCNNode(geometry: lowerBody)
+        lowerNode.scale = SCNVector3(0.82, 0.92, 0.72)
+        lowerNode.position = SCNVector3(0, -0.64, -0.04)
+        creature.addChildNode(lowerNode)
+
+        // The oversized rear hood gives NOVA the rounded, mysterious silhouette
+        // from the approved character concept while keeping the face unobstructed.
+        let hood = SCNSphere(radius: compact ? 0.88 : 1.06)
+        let hoodMaterial = skin.copy() as! SCNMaterial
+        hoodMaterial.diffuse.contents = UIColor(red: 0.012, green: 0.009, blue: 0.025, alpha: 1)
+        hoodMaterial.metalness.contents = 0.9
+        hoodMaterial.roughness.contents = 0.13
+        hood.materials = [hoodMaterial]
+        let hoodNode = SCNNode(geometry: hood)
+        hoodNode.scale = SCNVector3(1.12, 1.12, 0.68)
+        hoodNode.position = SCNVector3(0, 0.22, -0.24)
+        creature.addChildNode(hoodNode)
+        creature.insertChildNode(hoodNode, at: 0)
 
         // Small curved side fins give the silhouette a living, non-robotic character.
         for side: Float in [-1, 1] {
@@ -79,8 +105,8 @@ struct NovaCreatureView: UIViewRepresentable {
             finMaterial.roughness.contents = 0.22
             fin.materials = [finMaterial]
             let finNode = SCNNode(geometry: fin)
-            finNode.scale = SCNVector3(0.55, 0.78, 0.42)
-            finNode.position = SCNVector3(side * 0.78, 0.12, -0.02)
+            finNode.scale = SCNVector3(0.62, 1.02, 0.48)
+            finNode.position = SCNVector3(side * 0.88, 0.46, -0.16)
             finNode.eulerAngles.z = side * -0.42
             creature.addChildNode(finNode)
             let sway = SCNAction.sequence([
@@ -100,7 +126,7 @@ struct NovaCreatureView: UIViewRepresentable {
             eyeSocket.materials = [socketMat]
             let socketNode = SCNNode(geometry: eyeSocket)
             socketNode.scale = SCNVector3(1.0, 1.16, 0.38)
-            socketNode.position = SCNVector3(side * 0.29, 0.12, 0.68)
+            socketNode.position = SCNVector3(side * 0.29, 0.34, 0.68)
             creature.addChildNode(socketNode)
 
             let eye = SCNSphere(radius: 0.105)
@@ -113,7 +139,7 @@ struct NovaCreatureView: UIViewRepresentable {
             let eyeNode = SCNNode(geometry: eye)
             eyeNode.name = side < 0 ? "leftEye" : "rightEye"
             eyeNode.scale = SCNVector3(0.72, 1.45, 0.45)
-            eyeNode.position = SCNVector3(side * 0.29, 0.12, 0.77)
+            eyeNode.position = SCNVector3(side * 0.29, 0.34, 0.77)
             creature.addChildNode(eyeNode)
 
             let blinkDown = SCNAction.customAction(duration: 0.09) { node, elapsed in
@@ -140,7 +166,7 @@ struct NovaCreatureView: UIViewRepresentable {
         let mouthNode = SCNNode(geometry: mouth)
         mouthNode.eulerAngles.z = .pi / 2
         mouthNode.scale = SCNVector3(1, 0.55, 0.6)
-        mouthNode.position = SCNVector3(0, -0.24, 0.75)
+        mouthNode.position = SCNVector3(0, 0.00, 0.75)
         creature.addChildNode(mouthNode)
 
         let halo = SCNTorus(ringRadius: compact ? 1.0 : 1.28, pipeRadius: 0.008)
