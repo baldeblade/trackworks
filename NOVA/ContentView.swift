@@ -81,7 +81,7 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.94))
                 HStack(spacing: 5) {
                     Circle().fill(Color.orange).frame(width: 5, height: 5)
-                    Text("DEMO MODE")
+                    Text("PREVIEW")
                         .font(.system(size: 8, weight: .medium))
                         .tracking(1.7)
                         .foregroundStyle(.white.opacity(0.42))
@@ -108,46 +108,57 @@ struct ContentView: View {
     private var welcomeScreen: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                Spacer(minLength: 28)
                 novaCore
-                    .frame(height: 252)
-                VStack(spacing: 10) {
-                    Text("ТВОЁ ПРОСТРАНСТВО")
-                        .font(.system(size: 9, weight: .semibold))
-                        .tracking(3.1)
-                        .foregroundStyle(lilac.opacity(0.85))
+                    .frame(height: 214)
+                    .padding(.top, 8)
+
+                VStack(spacing: 11) {
+                    HStack(spacing: 7) {
+                        Capsule().fill(lilac.opacity(0.8)).frame(width: 17, height: 1)
+                        Text("ТВОЁ ПРОСТРАНСТВО")
+                            .font(.system(size: 9, weight: .semibold))
+                            .tracking(3.0)
+                            .foregroundStyle(lilac.opacity(0.88))
+                        Capsule().fill(lilac.opacity(0.8)).frame(width: 17, height: 1)
+                    }
                     Text("Думай шире.\nСоздавай смелее.")
-                        .font(.system(size: 32, weight: .medium, design: .rounded))
-                        .tracking(-0.9)
+                        .font(.system(size: 31, weight: .semibold, design: .rounded))
+                        .tracking(-1.15)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.white.opacity(0.96))
-                        .lineSpacing(1)
-                    Text("Я NOVA. Твой интеллектуальный спутник\nдля идей, задач и новых открытий.")
+                        .foregroundStyle(.white.opacity(0.97))
+                        .lineSpacing(0)
+                    Text("Твой AI-спутник для идей, решений\nи всего, что хочется воплотить.")
                         .font(.system(size: 13, weight: .regular))
                         .lineSpacing(4)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white.opacity(0.48))
                 }
-                .padding(.top, 4)
+                .padding(.top, 0)
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("С ЧЕГО НАЧНЁМ?")
-                        .font(.system(size: 9, weight: .semibold))
-                        .tracking(2)
-                        .foregroundStyle(.white.opacity(0.36))
-                        .padding(.leading, 3)
-                    HStack(spacing: 9) {
-                        promptCard("Придумать идею", subtitle: "Найти новое направление", icon: "sparkles")
-                        promptCard("Разобраться", subtitle: "Объяснить сложное просто", icon: "circle.hexagongrid")
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        Text("НАЧАТЬ С")
+                            .font(.system(size: 9, weight: .bold))
+                            .tracking(2.2)
+                            .foregroundStyle(.white.opacity(0.38))
+                        Spacer()
+                        Text("ВЫБЕРИ НАПРАВЛЕНИЕ")
+                            .font(.system(size: 8, weight: .medium))
+                            .tracking(1.1)
+                            .foregroundStyle(lilac.opacity(0.58))
                     }
-                    HStack(spacing: 9) {
-                        promptCard("Создать что-то", subtitle: "Текст, план или концепт", icon: "wand.and.stars")
-                        promptCard("Просто поговорить", subtitle: "Обсудить любую тему", icon: "bubble.left.and.bubble.right")
+                    HStack(spacing: 10) {
+                        promptCard("Идеи и вдохновение", subtitle: "Найти свежий взгляд", icon: "sparkles")
+                        promptCard("Объяснить сложное", subtitle: "Разложить по полочкам", icon: "circle.hexagongrid")
+                    }
+                    HStack(spacing: 10) {
+                        promptCard("Создать проект", subtitle: "Текст, план, концепция", icon: "wand.and.stars")
+                        promptCard("Свободный диалог", subtitle: "Обсудить что угодно", icon: "bubble.left.and.bubble.right")
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 34)
-                .padding(.bottom, 28)
+                .padding(.top, 25)
+                .padding(.bottom, 24)
             }
         }
     }
@@ -159,7 +170,7 @@ struct ContentView: View {
                 .frame(width: 250, height: 250)
                 .blur(radius: 52)
             NovaCreatureView()
-                .frame(width: 310, height: 270)
+                .frame(width: 270, height: 214)
         }
         .accessibilityLabel("Живой трёхмерный персонаж NOVA")
     }
