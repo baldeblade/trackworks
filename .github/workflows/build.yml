@@ -46,7 +46,20 @@ jobs:
         env:
           NOVA_API_BASE_URL: ${{ vars.NOVA_API_BASE_URL }}
         run: |
-          xcodebuild -project NOVA.xcodeproj -scheme NOVA -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath device-build INFOPLIST_KEY_NOVA_API_BASE_URL="${NOVA_API_BASE_URL}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          xcodebuild -project NOVA.xcodeproj -scheme NOVA -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Inject API endpoint into built app
+        working-directory: NOVA
+        env:
+          NOVA_API_BASE_URL: ${{ vars.NOVA_API_BASE_URL }}
+        run: |
+          if [ -z "${NOVA_API_BASE_URL}" ]; then
+            echo "NOVA_API_BASE_URL is empty; refusing to package a disconnected app."
+            exit 1
+          fi
+          APP_INFO="device-build/Build/Products/Release-iphoneos/NOVA.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NOVA_API_BASE_URL string ${NOVA_API_BASE_URL}" "${APP_INFO}"
+          /usr/libexec/PlistBuddy -c "Print :NOVA_API_BASE_URL" "${APP_INFO}"
 
       - name: Package unsigned IPA
         working-directory: NOVA
